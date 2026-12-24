@@ -297,18 +297,11 @@ body {
   .marquee, .flow { animation: none; }
 }
 
-/* a sheet of lie detector paper: edge to edge on phones, a framed sheet on wider screens */
-.strip {
-  background: #fff;
-  border-block: 3px solid #0c0f14;
+html {
+  scroll-behavior: smooth;
 }
-@media (min-width: 640px) {
-  .strip {
-    width: calc(100% - 48px);
-    max-width: 992px;
-    margin-inline: auto;
-    border: 3px solid #0c0f14;
-    border-radius: 28px;
-    overflow: hidden;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }

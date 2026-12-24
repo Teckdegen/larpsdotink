@@ -9,7 +9,7 @@ import { Avatar, money } from "./Uni";
 import { Spinner } from "./ui";
 
 /** One glass box: paste an address or link, or type a ticker and pick. Recent scans sit underneath. */
-export function GlassSearch() {
+export function GlassSearch({ dark }: { dark?: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,7 +116,7 @@ export function GlassSearch() {
       </form>
       {err && <p role="alert" className="pill mx-auto mt-3 px-4 py-2 font-sans text-[13.5px] text-[#d6281b]">{err}</p>}
       {ticker && (
-        <div className="glass mt-3 max-h-[46vh] overflow-y-auto rounded-2xl p-2 text-left">
+        <div className="glass mt-3 max-h-[46vh] overflow-y-auto rounded-2xl p-2 text-left text-[#0c0f14]">
           {!shown ? (
             <div className="flex items-center gap-2.5 px-3 py-3 font-sans text-[13.5px] text-[var(--muted)]">
               {!err && <Spinner size={13} />} {err ? "No results" : "Searching…"}
@@ -143,7 +143,7 @@ export function GlassSearch() {
       )}
       {!ticker && recent.length > 0 && (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          <span className="mr-1 font-sans text-[14px] font-semibold">Recent</span>
+          <span className={`mr-1 font-sans text-[14px] font-semibold ${dark ? "text-[#fff]" : ""}`}>Recent</span>
           {recent.map((r) => (
             <button
               key={r.address}

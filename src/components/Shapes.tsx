@@ -240,10 +240,10 @@ export function Orb({ size = 40, ring = true }: { size?: number; ring?: boolean 
 }
 
 /** The larps.ink mark: a drop of ink, cut across and slid apart. */
-export function LarpsMark({ size = 40 }: { size?: number }) {
+export function LarpsMark({ size = 40, color = INK }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
-      <path d={INK_PULSE} fill={INK} />
+      <path d={INK_PULSE} fill={color} className="transition-[fill]" />
     </svg>
   );
 }

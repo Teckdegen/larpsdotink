@@ -185,5 +185,5 @@ export function Polygraph() {
     };
   }, []);
 
-  return <canvas ref={ref} role="img" aria-label="A lie detector reading common token promises and marking each one true or larp" className="block h-[250px] w-full sm:h-[310px]" />;
+  return <canvas ref={ref} role="img" aria-label="A lie detector reading common token promises and marking each one true or larp" className="block h-[250px] w-full sm:h-[270px]" />;
 }

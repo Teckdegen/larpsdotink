@@ -1,105 +1,129 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { TrendingToken } from "@/lib/query";
+import { Big, Pulse } from "./Big";
 import { Avatar, money } from "./Uni";
 
 let cached: { at: number; tokens: TrendingToken[] } | undefined;
+const FRESH = 110_000;
 
-/** The live list: undefined while loading, empty when it can't be read. */
+/** The live list: undefined while loading, empty when it can't be read after a few tries. */
 export function useTrending() {
   const [tokens, setTokens] = useState<TrendingToken[] | undefined>(cached?.tokens);
   useEffect(() => {
     let on = true;
+    let busy = false;
+    let misses = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      if (document.hidden || (cached && Date.now() - cached.at < 110_000)) return;
+      if (cached) setTokens(cached.tokens);
+      // a background tab still gets its first list, it only skips the refreshes
+      if (busy || (cached && (document.hidden || Date.now() - cached.at < FRESH))) return;
+      busy = true;
+      clearTimeout(retry);
       try {
-        const r = await (await fetch("/api/trending")).json();
-        if (!r.tokens) throw new Error();
+        const r = await (await fetch("/api/trending", { signal: AbortSignal.timeout(20_000) })).json();
+        if (!r.tokens?.length) throw new Error("empty");
         cached = { at: Date.now(), tokens: r.tokens };
+        misses = 0;
         if (on) setTokens(r.tokens);
       } catch {
-        if (on) setTokens((t) => t ?? []);
+        if (!on) return;
+        misses++;
+        if (misses >= 3) setTokens((t) => t ?? []);
+        retry = setTimeout(load, Math.min(60_000, 3_000 * misses));
+      } finally {
+        busy = false;
       }
     };
     load();
     const timer = setInterval(load, 120_000);
+    document.addEventListener("visibilitychange", load);
     return () => {
       on = false;
       clearInterval(timer);
+      clearTimeout(retry);
+      document.removeEventListener("visibilitychange", load);
     };
   }, []);
   return tokens;
 }
 
 const pct = (n?: number) => (n === undefined ? "–" : `${n > 0 ? "+" : ""}${Math.abs(n) >= 100 ? Math.round(n).toLocaleString("en-US") : n.toFixed(1)}%`);
-const tone = (n?: number) => (n === undefined || n === 0 ? "text-[var(--muted)]" : n > 0 ? "text-[#14804a]" : "text-[#d6281b]");
+
+const LOOK = [
+  { bg: "#0c0f14", fg: "#ffffff", line: "#5b9bff" },
+  { bg: "#ffffff", fg: "#0c0f14", line: "#1d63ed" },
+  { bg: "#1d63ed", fg: "#ffffff", line: "#ffffff" },
+  { bg: "#ffd84d", fg: "#0c0f14", line: "#0c0f14" },
+  { bg: "#ff8f7d", fg: "#0c0f14", line: "#0c0f14" },
+];
 
 /** Price 24h, 6h and 1h ago and now, worked back from the changes. */
-function Trace({ c }: { c: TrendingToken["change"] }) {
+function Trace({ c, color }: { c: TrendingToken["change"]; color: string }) {
   const back = (p?: number) => (p === undefined || p <= -100 ? undefined : 1 / (1 + p / 100));
   const pts = ([[0, back(c.h24)], [18, back(c.h6)], [23, back(c.h1)], [24, 1]] as [number, number | undefined][]).filter((x): x is [number, number] => x[1] !== undefined);
-  if (pts.length < 3) return <span />;
+  if (pts.length < 3) return null;
   const lo = Math.min(...pts.map((p) => p[1]));
   const hi = Math.max(...pts.map((p) => p[1]));
-  const at = pts.map(([x, y]) => [4 + (x / 24) * 104, 32 - ((y - lo) / (hi - lo || 1)) * 26]);
+  const at = pts.map(([x, y]) => [8 + (x / 24) * 214, 56 - ((y - lo) / (hi - lo || 1)) * 46]);
   const end = at[at.length - 1];
   return (
-    <svg viewBox="0 0 116 38" width="116" height="38" aria-hidden>
-      <path d={`M${at.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}`} fill="none" stroke={(c.h24 ?? 0) >= 0 ? "#1d63ed" : "#e0331f"} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={end[0]} cy={end[1]} r="4.500" fill="#0c0f14" />
+    <svg viewBox="0 0 240 66" className="block w-full" aria-hidden>
+      <path d={`M${at.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}`} fill="none" stroke={color} strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={end[0]} cy={end[1]} r="9" fill={color} />
     </svg>
   );
 }
 
-/** Trending on Ink: every row opens its lie detector test. */
+/** Trending on Ink: a row of cards, each one opens its scan. */
 export function Trending() {
   const tokens = useTrending();
+  const row = useRef<HTMLDivElement>(null);
   if (tokens && !tokens.length) return null;
+  const move = (d: number) => row.current?.scrollBy({ left: d * 572, behavior: "smooth" });
   return (
-    <section className="pt-14 sm:pt-20">
-      <div className="mx-auto max-w-[1040px] px-4 pb-8 sm:px-6 sm:pb-12">
-        <h2 className="text-[44px] font-extrabold leading-[0.95] tracking-[-0.055em] sm:text-[60px]">Next in the chair.</h2>
-        <p className="mt-3 text-[17px] font-semibold text-[#364254] sm:text-[20px]">Trending on Ink right now</p>
-      </div>
-      <div className="strip">
-        {(tokens ?? Array.from({ length: 8 }, () => undefined)).map((t, i) => (
-          <div key={t?.address ?? i} className={i ? "border-t border-[#0c0f14]/12" : ""}>
-            {t ? (
-              <Link href={`/token/ink/${t.address}`} className="group block transition hover:bg-[#edf4ff]">
-                <div className="mx-auto grid h-[76px] max-w-[1040px] grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:grid-cols-[26px_minmax(0,1fr)_84px_92px] sm:gap-5 lg:grid-cols-[26px_minmax(0,1fr)_116px_96px_96px_84px_92px] sm:px-6">
-                  <span className="text-[16px] font-extrabold tabular-nums sm:text-[20px]">{i + 1}</span>
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Avatar src={t.image} name={t.symbol} seed={t.address} size={42} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[17px] font-extrabold leading-tight tracking-[-0.02em]">${t.symbol}</span>
-                      <span className="block truncate text-[13.5px] text-[var(--muted)]">{t.name}</span>
-                    </span>
+    <section id="trending" className="pt-28 sm:pt-44">
+      <Big>
+        Trending <Pulse /> on Ink
+      </Big>
+      <div className="mx-auto mt-12 max-w-[1200px] sm:mt-20 sm:px-6">
+        <div ref={row} className="no-scrollbar flex snap-x scroll-pl-4 gap-4 overflow-x-auto px-4 sm:scroll-pl-0 sm:rounded-[28px] sm:px-0">
+          {(tokens ?? Array.from({ length: 5 }, () => undefined)).map((t, i) => {
+            if (!t) return <div key={i} className="h-[400px] w-[270px] shrink-0 animate-pulse rounded-[28px] bg-[#fff]/50" />;
+            const k = LOOK[i % LOOK.length];
+            return (
+              <Link key={t.address} href={`/token/ink/${t.address}`} className="group flex h-[400px] w-[270px] shrink-0 snap-start flex-col rounded-[28px] p-7" style={{ background: k.bg, color: k.fg }}>
+                <span className="flex items-center gap-3.5">
+                  <span className="transition duration-300 group-hover:-rotate-12 group-hover:scale-110">
+                    <Avatar src={t.image} name={t.symbol} seed={t.address} size={64} />
                   </span>
-                  <span className="hidden lg:block"><Trace c={t.change} /></span>
-                  <span className="hidden text-right lg:block">
-                    <span className="block text-[16px] font-bold leading-tight">{money(t.marketCap)}</span>
-                    <span className="block text-[12.5px] text-[var(--muted)]">market cap</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[24px] font-bold leading-tight tracking-[-0.03em]">${t.symbol}</span>
+                    <span className="block truncate text-[15px] opacity-70">{t.name}</span>
                   </span>
-                  <span className="hidden text-right lg:block">
-                    <span className="block text-[16px] font-bold leading-tight">{money(t.volume24h)}</span>
-                    <span className="block text-[12.5px] text-[var(--muted)]">24h volume</span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-[16px] font-bold leading-tight lg:hidden">{money(t.marketCap)}</span>
-                    <span className={`block text-[14px] font-bold tabular-nums sm:text-[16px] ${tone(t.change.h24)}`}>{pct(t.change.h24)}</span>
-                  </span>
-                  <span className="hidden h-10 items-center justify-center rounded-full bg-[#0c0f14] text-[14px] font-bold text-[#fff] transition group-hover:bg-[#1d63ed] sm:flex">Test it</span>
-                </div>
+                </span>
+                <span className="mt-auto block">
+                  <Trace c={t.change} color={k.line} />
+                </span>
+                <span className="mt-6 block text-[46px] font-semibold leading-none tracking-[-0.05em]">{pct(t.change.h24)}</span>
+                <span className="mt-3 flex justify-between text-[15px] font-semibold">
+                  <span>{money(t.marketCap)} cap</span>
+                  <span className="opacity-70">{money(t.volume24h)} vol</span>
+                </span>
               </Link>
-            ) : (
-              <div className="mx-auto flex h-[76px] max-w-[1040px] items-center gap-5 px-4 sm:px-6">
-                <span className="h-[42px] w-[42px] shrink-0 animate-pulse rounded-full bg-[#e8eef8]" />
-                <span className="h-4 w-40 animate-pulse rounded-full bg-[#e8eef8]" />
-              </div>
-            )}
-          </div>
-        ))}
+            );
+          })}
+        </div>
+        <div className="mt-6 flex justify-end gap-2 px-4 sm:px-0">
+          {[-1, 1].map((d) => (
+            <button key={d} onClick={() => move(d)} aria-label={d < 0 ? "Back" : "More tokens"} className="flex h-12 w-12 items-center justify-center rounded-full bg-[#fff] transition hover:bg-[#0c0f14] hover:text-[#fff]">
+              {d < 0 ? <ArrowLeft size={20} /> : <ArrowRight size={20} />}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
