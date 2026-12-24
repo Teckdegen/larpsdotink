@@ -50,18 +50,10 @@ export function Header() {
     <>
       {home ? (
         <header className="sticky top-0 z-30">
-          <div className="mx-auto grid h-[84px] max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6">
+          <div className="mx-auto flex h-[84px] max-w-[1200px] items-center px-4 sm:px-6">
             <Link href="/" className="flex w-fit items-center transition hover:-rotate-6" aria-label="larps.ink home">
               <LarpsMark size={54} color={dark ? "#fff" : undefined} />
             </Link>
-            <nav className="hidden h-[52px] items-center rounded-full bg-[#fff] px-2 font-sans text-[16px] font-semibold md:flex">
-              {[["/#trending", "Trending"], ["/#checks", "What we check"], ["/#score", "The score"]].map(([href, label]) => (
-                <Link key={href} href={href} className="rounded-full px-5 py-2 transition hover:bg-[#e6f0ff]">
-                  {label}
-                </Link>
-              ))}
-            </nav>
-            <span className="md:hidden" />
             <button
               onClick={() => setOpen(true)}
               aria-label="Search tokens and dev wallets"
